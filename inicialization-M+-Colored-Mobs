@@ -1,0 +1,79 @@
+function (modTable)
+    if select(4, GetBuildInfo()) < 120000 then
+        function modTable.UpdateColor()
+            -- retail compatibility, just not gonna do anything here
+        end
+        
+        return
+    end
+    
+    local function DeriveColor(envTable, unitFrame)
+        local unitIsPlayer = unitFrame.ActorType == "friendlyplayer" or unitFrame.ActorType == "enemyplayer"
+        
+        if unitIsPlayer then
+            return nil
+        end
+        
+        local playerLevel = UnitLevel("player")
+        local level = UnitEffectiveLevel(unitFrame.unit)
+        local isBoss = level == playerLevel + 2 or UnitEffectiveLevel(unitFrame.unit) == -1
+        
+        if isBoss then
+            return modTable.config.boss
+        end
+        
+        local isLieutenant = level == playerLevel + 1
+        or unitFrame.namePlateIsBossMob
+        or UnitIsLieutenant(unitFrame.unit)
+        
+        if isLieutenant then
+            return modTable.config.lieutenant
+        end
+        
+        -- short circuit to skip below
+        if envTable.unitIsCaster then
+            return modTable.config.caster
+        end
+        
+        local powerMax = UnitPowerMax(unitFrame.unit, Enum.PowerType.Mana)
+        local classBase = UnitClassBase(unitFrame.unit)
+        local isCaster = (not issecretvalue(classBase) and classBase == "PALADIN")
+        or (not issecretvalue(powerMax) and powerMax > 0)
+        
+        if isCaster then
+            return modTable.config.caster
+        end
+        
+        local isElite = unitFrame.namePlateClassification == "elite" or unitFrame.namePlateClassification == "rareelite"
+        
+        if isElite then
+            return modTable.config.regular
+        end
+        
+        return nil
+    end
+    
+    function modTable.UpdateColor(unitFrame, envTable)
+        if not unitFrame or unitFrame.IsNpcWithoutHealthbar or unitFrame.IsFriendlyPlayerWithoutHealthbar then
+            return
+        end
+        
+        if InCombatLockdown() then
+            if unitFrame.namePlateThreatIsTanking and not Plater.PlayerIsTank then
+                return
+            end
+            
+            if not unitFrame.namePlateThreatIsTanking and Plater.PlayerIsTank then
+                return
+            end
+        end
+        
+        local color = DeriveColor(envTable, unitFrame)
+        
+        if color == nil then
+            return
+        end
+        
+        Plater.SetNameplateColor(unitFrame, color)
+    end
+end
